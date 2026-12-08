@@ -92,6 +92,6 @@ export default [
     },
   },
   {
-    ignores: ['dist/**', 'node_modules/**', 'server/dist/**'],
+    ignores: ['dist/**', 'node_modules/**', 'server/dist/**', '.next/**'],
   },
 ];

@@ -47,9 +47,9 @@ export const authenticateToken = async (
     if (error || !user) {
       logger.warn(
         { authError: error?.message ?? String(error), hasUser: !!user },
-        'Auth token rejected (403). Ensure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY match the same project as NEXT_PUBLIC_SUPABASE_URL.',
+        'Auth token rejected (401). Ensure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY match the same project as NEXT_PUBLIC_SUPABASE_URL.',
       );
-      res.status(403).json({ error: 'Invalid or expired token' });
+      res.status(401).json({ error: 'Invalid or expired token' });
       return;
     }
 
@@ -60,7 +60,7 @@ export const authenticateToken = async (
     req.supabase = createUserClient(token);
     next();
   } catch {
-    res.status(403).json({ error: 'Invalid token' });
+    res.status(401).json({ error: 'Invalid token' });
   }
 };
 

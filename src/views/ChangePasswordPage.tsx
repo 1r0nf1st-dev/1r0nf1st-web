@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '../contexts/AuthContext';
 import { logger } from '../utils/logger';
+import { safeReturnTo } from '../utils/safeReturnTo';
 import { supabaseClient } from '../lib/supabaseClient';
 
 export const ChangePasswordPage = (): JSX.Element => {
@@ -111,7 +112,7 @@ export const ChangePasswordPage = (): JSX.Element => {
         setNewPassword('');
         setConfirmPassword('');
         setTimeout(() => {
-          router.replace(searchParams.get('returnTo') || '/');
+          router.replace(safeReturnTo(searchParams.get('returnTo'), '/'));
         }, 2000);
       }
     } catch (err) {

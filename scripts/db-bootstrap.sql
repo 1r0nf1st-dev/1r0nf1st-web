@@ -278,6 +278,14 @@ CREATE POLICY "Owners can update their shares" ON shared_notes FOR UPDATE USING 
 CREATE POLICY "Owners can delete their shares" ON shared_notes FOR DELETE USING (auth.uid() = owner_id);
 CREATE POLICY "Recipients can view shares with them" ON shared_notes FOR SELECT USING (auth.uid() = shared_with_user_id);
 
+-- Recipients can read notes (and their attachment rows) shared with them while the share is live.
+CREATE POLICY "Recipients can view notes shared with them" ON notes FOR SELECT USING (
+  EXISTS (SELECT 1 FROM shared_notes s WHERE s.note_id = notes.id AND s.shared_with_user_id = auth.uid()
+    AND (s.expires_at IS NULL OR s.expires_at > NOW())));
+CREATE POLICY "Recipients can view attachments of shared notes" ON attachments FOR SELECT USING (
+  EXISTS (SELECT 1 FROM shared_notes s WHERE s.note_id = attachments.note_id AND s.shared_with_user_id = auth.uid()
+    AND (s.expires_at IS NULL OR s.expires_at > NOW())));
+
 -- Versioning triggers
 CREATE OR REPLACE FUNCTION create_note_version()
 RETURNS TRIGGER
@@ -369,12 +377,16 @@ CREATE POLICY "Users can manage their own note templates" ON note_templates FOR 
 DROP POLICY IF EXISTS "Allow authenticated uploads to note-attachments" ON storage.objects;
 DROP POLICY IF EXISTS "Allow authenticated reads from note-attachments" ON storage.objects;
 DROP POLICY IF EXISTS "Allow authenticated deletes from note-attachments" ON storage.objects;
+-- Object paths are <area>/<user id>/<parent id>/<file>, so the second folder must be the caller.
 CREATE POLICY "Allow authenticated uploads to note-attachments"
-  ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'note-attachments');
+  ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (bucket_id = 'note-attachments' AND (storage.foldername(name))[2] = auth.uid()::text);
 CREATE POLICY "Allow authenticated reads from note-attachments"
-  ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'note-attachments');
+  ON storage.objects FOR SELECT TO authenticated
+  USING (bucket_id = 'note-attachments' AND (storage.foldername(name))[2] = auth.uid()::text);
 CREATE POLICY "Allow authenticated deletes from note-attachments"
-  ON storage.objects FOR DELETE TO authenticated USING (bucket_id = 'note-attachments');
+  ON storage.objects FOR DELETE TO authenticated
+  USING (bucket_id = 'note-attachments' AND (storage.foldername(name))[2] = auth.uid()::text);
 
 DROP POLICY IF EXISTS "Allow service_role uploads to note-attachments" ON storage.objects;
 DROP POLICY IF EXISTS "Allow service_role reads from note-attachments" ON storage.objects;

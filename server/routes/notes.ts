@@ -139,6 +139,31 @@ notesRouter.post('/clip', authenticateWebClipper, async (req: AuthRequest, res) 
   }
 });
 
+// GET /api/notes/shared/:token - Get note via public share token (no auth required).
+// Registered before the JWT middleware; share tokens are UUIDs, so anything else
+// (e.g. /shared/count) falls through to the authenticated routes below.
+const SHARE_TOKEN_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+notesRouter.get('/shared/:token', async (req, res, next) => {
+  try {
+    const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
+    if (!SHARE_TOKEN_REGEX.test(token)) {
+      next();
+      return;
+    }
+    const note = await getSharedNoteByToken(token);
+
+    if (!note) {
+      res.status(404).json({ error: 'Share link not found or expired' });
+      return;
+    }
+
+    res.json(note);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to fetch shared note';
+    res.status(500).json({ error: message });
+  }
+});
+
 // All other routes require JWT authentication
 notesRouter.use(authenticateToken);
 
@@ -179,24 +204,6 @@ notesRouter.get('/shared/count', async (req: AuthRequest, res) => {
       data: null,
       error: { message, code: 'COUNT_FAILED' },
     });
-  }
-});
-
-// GET /api/notes/shared/:token - Get note via public share token (no auth required)
-notesRouter.get('/shared/:token', async (req, res) => {
-  try {
-    const token = Array.isArray(req.params.token) ? req.params.token[0] : req.params.token;
-    const note = await getSharedNoteByToken(token);
-
-    if (!note) {
-      res.status(404).json({ error: 'Share link not found or expired' });
-      return;
-    }
-
-    res.json(note);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Failed to fetch shared note';
-    res.status(500).json({ error: message });
   }
 });
 

@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { fetchTotals, getAuthUrl, exchangeCodeForTokens } from '../services/stravaService.js';
 
+import { escapeHtml } from '../utils/sanitize.js';
+
 export const stravaRouter = Router();
 
 stravaRouter.get('/auth', (_req, res) => {
@@ -14,14 +16,14 @@ stravaRouter.get('/auth', (_req, res) => {
 });
 
 stravaRouter.get('/callback', async (req, res) => {
-  const code = req.query.code as string | undefined;
-  const errorParam = req.query.error as string | undefined;
+  const code = typeof req.query.code === 'string' ? req.query.code : undefined;
+  const errorParam = typeof req.query.error === 'string' ? req.query.error : undefined;
 
   if (errorParam) {
     res
       .status(400)
       .send(
-        `<p>Strava authorization failed: ${errorParam}</p><p><a href="/api/strava/auth">Try again</a></p>`,
+        `<p>Strava authorization failed: ${escapeHtml(errorParam)}</p><p><a href="/api/strava/auth">Try again</a></p>`,
       );
     return;
   }
@@ -38,11 +40,11 @@ stravaRouter.get('/callback', async (req, res) => {
   try {
     const { refreshToken } = await exchangeCodeForTokens(code);
     res.send(
-      `<p>Success! Add this to your <code>.env</code> file:</p><pre>STRAVA_REFRESH_TOKEN=${refreshToken}</pre><p>Then restart the server.</p>`,
+      `<p>Success! Add this to your <code>.env</code> file:</p><pre>STRAVA_REFRESH_TOKEN=${escapeHtml(refreshToken)}</pre><p>Then restart the server.</p>`,
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Token exchange failed';
-    res.status(500).send(`<p>Error: ${message}</p>`);
+    res.status(500).send(`<p>Error: ${escapeHtml(message)}</p>`);
   }
 });
 

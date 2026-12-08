@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import * as notesDb from '../db/notesDb.js';
 import { supabase } from '../db/supabase.js';
 import { extractNoteIdsFromContent } from '../utils/noteLinks.js';
+import { findAuthUserByEmail } from './userLookup.js';
 
 export interface Note {
   id: string;
@@ -939,13 +940,14 @@ export async function shareNoteWithUser(
   let resolvedUserId: string | null = null;
   if (input.shared_with_user_email) {
     // Look up user by email; if not found, fall back to public share (resolvedUserId stays null)
-    const { data: users, error: listError } = await supabase.auth.admin.listUsers();
-    if (listError) {
-      throw new Error(`Failed to look up user: ${listError.message}`);
+    let user;
+    try {
+      user = await findAuthUserByEmail(supabase, input.shared_with_user_email);
+    } catch (err) {
+      throw new Error(
+        `Failed to look up user: ${err instanceof Error ? err.message : 'Unknown error'}`,
+      );
     }
-    const user = users?.users.find(
-      (u) => u.email?.toLowerCase() === input.shared_with_user_email?.toLowerCase(),
-    );
     if (user) {
       resolvedUserId = user.id;
     }
@@ -975,11 +977,7 @@ export async function shareNoteWithUser(
         throw new Error('Email address is required');
       }
       try {
-        const { data: users, error: listError } = await supabase.auth.admin.listUsers();
-        if (listError) {
-          throw new Error(`Failed to look up user: ${listError.message}`);
-        }
-        const user = users?.users.find((u) => u.email?.toLowerCase() === emailToFind.toLowerCase());
+        const user = await findAuthUserByEmail(supabase, emailToFind);
         if (!user) {
           throw new Error(`User with email ${emailToFind} not found`);
         }

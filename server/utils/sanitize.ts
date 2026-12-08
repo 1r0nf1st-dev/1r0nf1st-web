@@ -49,6 +49,16 @@ export function stripHtmlAndScriptsPreserveNewlines(input: string): string {
   return s.trim();
 }
 
+/** Escape text for safe interpolation into an HTML response. */
+export function escapeHtml(input: string): string {
+  return String(input)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /** Remove control characters and limit length. Use for plain-text fields (titles, names). */
 export function sanitizePlainText(input: string, maxLength = 10000): string {
   if (typeof input !== 'string') return '';

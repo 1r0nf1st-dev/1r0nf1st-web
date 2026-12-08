@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { BrandName } from '../components/BrandName';
 import { useAuth } from '../contexts/AuthContext';
+import { safeReturnTo } from '../utils/safeReturnTo';
 import { Nav } from '../components/Nav';
 import { Footer } from '../components/Footer';
 
@@ -179,9 +180,8 @@ export const LoginPage = (): JSX.Element => {
       }
       // Redirect to returnTo URL if provided, otherwise go to notes
       const returnTo = searchParams.get('returnTo');
-      // Validate returnTo to prevent redirect loops and ensure it's a valid path
-      const redirectPath =
-        returnTo && returnTo !== '/login' && returnTo.startsWith('/') ? returnTo : '/notes';
+      // Validate returnTo to prevent redirect loops and off-site redirects
+      const redirectPath = safeReturnTo(returnTo, '/notes');
       router.push(redirectPath);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed');

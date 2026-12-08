@@ -5,6 +5,8 @@ import {
   exchangeCodeForTokens,
 } from '../services/spotifyService.js';
 
+import { escapeHtml } from '../utils/sanitize.js';
+
 export const spotifyRouter = Router();
 
 spotifyRouter.get('/auth', (_req, res) => {
@@ -18,14 +20,14 @@ spotifyRouter.get('/auth', (_req, res) => {
 });
 
 spotifyRouter.get('/callback', async (req, res) => {
-  const code = req.query.code as string | undefined;
-  const errorParam = req.query.error as string | undefined;
+  const code = typeof req.query.code === 'string' ? req.query.code : undefined;
+  const errorParam = typeof req.query.error === 'string' ? req.query.error : undefined;
 
   if (errorParam) {
     res
       .status(400)
       .send(
-        `<p>Spotify authorization failed: ${errorParam}</p><p><a href="/api/spotify/auth">Try again</a></p>`,
+        `<p>Spotify authorization failed: ${escapeHtml(errorParam)}</p><p><a href="/api/spotify/auth">Try again</a></p>`,
       );
     return;
   }
@@ -42,11 +44,11 @@ spotifyRouter.get('/callback', async (req, res) => {
   try {
     const { refreshToken } = await exchangeCodeForTokens(code);
     res.send(
-      `<p>Success! Add this to your <code>.env</code> file:</p><pre>SPOTIFY_REFRESH_TOKEN=${refreshToken}</pre><p>Then restart the server.</p>`,
+      `<p>Success! Add this to your <code>.env</code> file:</p><pre>SPOTIFY_REFRESH_TOKEN=${escapeHtml(refreshToken)}</pre><p>Then restart the server.</p>`,
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Token exchange failed';
-    res.status(500).send(`<p>Error: ${message}</p>`);
+    res.status(500).send(`<p>Error: ${escapeHtml(message)}</p>`);
   }
 });
 

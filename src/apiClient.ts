@@ -25,7 +25,7 @@ export class ApiError extends Error {
 let refreshPromise: Promise<string | null> | null = null;
 
 /**
- * Refresh the auth token. Uses a lock so concurrent 403s share one refresh
+ * Refresh the auth token. Uses a lock so concurrent 401s share one refresh
  * (Supabase refresh tokens are single-use; multiple parallel refreshes fail).
  */
 async function refreshAuthToken(): Promise<string | null> {
@@ -86,10 +86,11 @@ export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
     });
     setLastRequestIdFromResponse(response);
 
-    // If we get a 403 and we have a token, try to refresh the token and retry once
+    // If we get a 401 and we have a token, try to refresh the token and retry once
+    // (403 means the user is signed in but not allowed, so refreshing would not help)
     // Skip refresh for auth endpoints to avoid infinite loops
     const isAuthEndpoint = url.includes('/api/auth/');
-    if (response.status === 403 && token && !isAuthEndpoint) {
+    if (response.status === 401 && token && !isAuthEndpoint) {
       const newToken = await refreshAuthToken();
       if (newToken) {
         // Retry the request with the new token
@@ -164,7 +165,7 @@ export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 /**
  * POST FormData and parse JSON response. Does not set Content-Type (browser sets
- * multipart boundary for FormData). Includes auth token and 403 refresh retry.
+ * multipart boundary for FormData). Includes auth token and 401 refresh retry.
  */
 export async function postFormData<T>(url: string, formData: FormData): Promise<T> {
   let token = localStorage.getItem('authToken');
@@ -182,7 +183,7 @@ export async function postFormData<T>(url: string, formData: FormData): Promise<
   setLastRequestIdFromResponse(response);
 
   const isAuthEndpoint = url.includes('/api/auth/');
-  if (response.status === 403 && token && !isAuthEndpoint) {
+  if (response.status === 401 && token && !isAuthEndpoint) {
     const newToken = await refreshAuthToken();
     if (newToken) {
       headers.Authorization = `Bearer ${newToken}`;

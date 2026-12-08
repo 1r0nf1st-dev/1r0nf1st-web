@@ -50,9 +50,13 @@ interface RateLimitOptions {
   windowMs: number;
   /** Message to return when rate limit is exceeded */
   message?: string;
+  /** Bucket name; each limiter counts separately. Defaults to a unique id per limiter. */
+  name?: string;
   /** Whether to skip rate limiting in development */
   skipInDevelopment?: boolean;
 }
+
+let limiterCount = 0;
 
 /**
  * Rate limiting middleware factory
@@ -61,6 +65,7 @@ export function createRateLimiter(options: RateLimitOptions) {
   const {
     max,
     windowMs,
+    name = `limiter${++limiterCount}`,
     message = 'Too many requests, please try again later',
     skipInDevelopment = true,
   } = options;
@@ -71,7 +76,7 @@ export function createRateLimiter(options: RateLimitOptions) {
       return next();
     }
 
-    const clientId = getClientId(req);
+    const clientId = `${name}:${getClientId(req)}`;
     const now = Date.now();
     const entry = rateLimitStore[clientId];
 

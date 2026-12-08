@@ -114,6 +114,22 @@ function normalizePath(req: IncomingMessage): string | null {
 }
 
 /**
+ * True only for the health endpoint itself (not any URL that happens to contain "/health").
+ */
+function isHealthCheck(url: string): boolean {
+  try {
+    const parsed = new URL(url, 'http://_');
+    const xPath = parsed.searchParams.get('x-path');
+    if (xPath !== null && xPath !== '') {
+      return xPath.replace(/^\/+|\/+$/g, '') === 'health';
+    }
+    return parsed.pathname === '/health' || parsed.pathname === '/api/health';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Validate incoming request
  */
 function validateRequest(req: IncomingMessage): { valid: boolean; error?: string } {
@@ -191,7 +207,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const originalUrl = req.url || '/';
 
   // Fast path for health check
-  if (originalUrl.includes('/health') || originalUrl.includes('x-path=health')) {
+  if (isHealthCheck(originalUrl)) {
     try {
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json');
@@ -254,7 +270,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         });
         sendErrorResponse(res, 504, 'Request timeout');
       }
-    }, 25000); // 25 seconds (Vercel free tier is 10s, but allow buffer)
+    }, 9000); // just under maxDuration (10s, vercel.json) so the client gets a 504 rather than a killed function
 
     // Ensure timeout is cleared when response completes
     const originalEnd = res.end.bind(res);

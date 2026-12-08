@@ -7,6 +7,7 @@ function requireSupabase(): NonNullable<typeof supabase> {
 }
 import { createNote } from './noteService.js';
 import { sendTransactionalEmail } from './brevoService.js';
+import { findAuthUserByEmail } from './userLookup.js';
 import { sanitizeFreeText } from '../utils/sanitize.js';
 
 const ADMIN_EMAIL = 'admin@1r0nf1st.com';
@@ -48,11 +49,14 @@ export async function getAdminUserId(): Promise<string> {
   if (!supabase) {
     throw new Error('Database not configured');
   }
-  const { data, error } = await supabase.auth.admin.listUsers();
-  if (error) {
-    throw new Error(`Failed to look up admin user: ${error.message}`);
+  let admin;
+  try {
+    admin = await findAuthUserByEmail(supabase, ADMIN_EMAIL);
+  } catch (err) {
+    throw new Error(
+      `Failed to look up admin user: ${err instanceof Error ? err.message : 'Unknown error'}`,
+    );
   }
-  const admin = data?.users?.find((u) => u.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase());
   if (!admin) {
     throw new Error(`Admin user with email ${ADMIN_EMAIL} not found`);
   }

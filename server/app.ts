@@ -171,12 +171,13 @@ app.use('/api/ob/public', obPublicRouter);
 app.use('/api/ob/profile', obProfileRouter);
 app.use('/api/ob/explore', obExploreRouter);
 app.use('/api/ob/nodes', obNodesRouter);
-app.use('/api/ob', obNodeAttachmentsDownloadRouter);
 app.use('/api/ob/ai', obAiRouter);
 app.use('/api/ob/edges', obEdgesRouter);
 app.use('/api/ob/collections', obCollectionsRouter);
 app.use('/api/ob/reactions', obReactionsRouter);
 app.use('/api/ob/digest', obDigestRouter);
+// Mounted on the bare /api/ob prefix, so keep it after the more specific ob routers.
+app.use('/api/ob', obNodeAttachmentsDownloadRouter);
 
 // 404 handler for unmatched routes
 app.use((_req, res) => {

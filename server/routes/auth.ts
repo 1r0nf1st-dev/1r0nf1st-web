@@ -1,5 +1,7 @@
 import { Router } from 'express';
+import { createClient } from '@supabase/supabase-js';
 import { supabase } from '../db/supabase.js';
+import { config } from '../config.js';
 import { authenticateToken, type AuthRequest } from '../middleware/auth.js';
 import { authRateLimiter, refreshRateLimiter } from '../middleware/rateLimiter.js';
 import { logger } from '../utils/logger.js';
@@ -44,14 +46,21 @@ authRouter.post('/refresh', refreshRateLimiter, async (req, res) => {
       return;
     }
 
-    const { data, error } = await supabase.auth.refreshSession({
+    // Use a one-off client: refreshSession stores the user's session on the client it runs on,
+    // which must never happen to the shared service-role client.
+    const refreshClient = createClient(
+      config.supabaseUrl,
+      config.supabaseAnonKey || config.supabaseServiceRoleKey,
+      { auth: { autoRefreshToken: false, persistSession: false } },
+    );
+    const { data, error } = await refreshClient.auth.refreshSession({
       refresh_token: refreshToken,
     });
 
     if (error || !data.session) {
       logger.warn(
         { refreshError: error?.message ?? String(error) },
-        'Refresh token rejected (403). Ensure server SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY match the client project.',
+        'Refresh token rejected. Ensure server SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY match the client project.',
       );
       res.status(403).json({ error: 'Invalid or expired refresh token' });
       return;

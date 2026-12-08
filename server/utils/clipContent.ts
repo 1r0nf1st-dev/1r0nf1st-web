@@ -3,7 +3,7 @@
  * Sanitizes input and produces safe JSON for note storage.
  */
 
-import { stripHtmlAndScripts } from './sanitize.js';
+import { stripHtmlAndScriptsPreserveNewlines } from './sanitize.js';
 
 /** Ensure URL is a safe http/https link. */
 function sanitizeUrl(url: string): string {
@@ -22,7 +22,13 @@ export function buildClipContent(
   sourceTitle: string,
   maxContentLength = 50000,
 ): Record<string, unknown> {
-  const plain = stripHtmlAndScripts(typeof rawHtml === 'string' ? rawHtml : '');
+  // Turn block-level boundaries into blank lines before stripping tags, so the
+  // paragraph split below has something to split on.
+  const withBreaks = (typeof rawHtml === 'string' ? rawHtml : '')
+    .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|section|article|header|footer|li|ul|ol|h[1-6]|tr|table|blockquote|pre)>/gi, '\n\n');
+  const plain = stripHtmlAndScriptsPreserveNewlines(withBreaks).replace(/\n[ \t]+/g, '\n');
   const safeContent = plain.slice(0, maxContentLength).trim();
   const url = sanitizeUrl(sourceUrl);
   const title = typeof sourceTitle === 'string' ? sourceTitle.slice(0, 500).trim() : '';
